@@ -1,10 +1,12 @@
 #pragma once
 
+#include "infra/signal.h"
+
 #include <condition_variable>
 #include <deque>
+#include <exception>
 #include <memory>
-
-#include "infra/signal.h"
+#include <mutex>
 
 namespace inf {
 
