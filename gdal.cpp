@@ -69,6 +69,7 @@ static const std::unordered_map<VectorType, const char*> s_vectorDriverLookup{{
     {VectorType::PostgreSQL, "PostgreSQL"},
     {VectorType::WFS, "WFS"},
     {VectorType::Vrt, "OGR_VRT"},
+    {VectorType::Parquet, "Parquet"},
 }};
 
 static const std::unordered_map<std::string, VectorType> s_vectorDriverDescLookup{{
@@ -82,6 +83,7 @@ static const std::unordered_map<std::string, VectorType> s_vectorDriverDescLooku
     {"PostgreSQL", VectorType::PostgreSQL},
     {"WFS", VectorType::WFS},
     {"OGR_VRT", VectorType::Vrt},
+    {"Parquet", VectorType::Parquet},
 }};
 
 static std::string get_extension_lowercase(const fs::path& filepath)
@@ -919,6 +921,17 @@ VectorDataSet& VectorDataSet::operator=(VectorDataSet&& rhs)
     return *this;
 }
 
+void VectorDataSet::close()
+{
+    if (auto* ptr = std::exchange(_ptr, nullptr)) {
+#if GDAL_VERSION_NUM >= 3070000
+        check_error(GDALClose(ptr), "Failed to close vector dataset");
+#else
+        GDALClose(ptr);
+#endif
+    }
+}
+
 bool VectorDataSet::is_valid() const
 {
     return _ptr != nullptr;
@@ -989,6 +1002,8 @@ static OGRwkbGeometryType to_gdal_type(Geometry::Type type)
         return wkbPolygon;
     case Geometry::Type::MultiPolygon:
         return wkbMultiPolygon;
+    case Geometry::Type::None:
+        return wkbNone;
     case Geometry::Type::Unknown:
     default:
         return wkbUnknown;
@@ -1091,6 +1106,8 @@ VectorType guess_vectortype_from_filename(const fs::path& filePath)
         return VectorType::GeoJson;
     } else if (ext == ".gpkg") {
         return VectorType::GeoPackage;
+    } else if (ext == ".parquet") {
+        return VectorType::Parquet;
     } else if (ext == ".vrt") {
         return VectorType::Vrt;
     }

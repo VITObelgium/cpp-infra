@@ -118,6 +118,8 @@ static OGRFieldType field_type_from_type_info(const std::type_info& typeInfo)
         return OFTInteger64;
     } else if (typeInfo == typeid(float) || typeInfo == typeid(double)) {
         return OFTReal;
+    } else if (typeInfo == typeid(std::span<const double>)) {
+        return OFTRealList;
     } else if (typeInfo == typeid(std::string_view) || typeInfo == typeid(std::string)) {
         return OFTString;
     }
@@ -369,6 +371,8 @@ Field Feature::field(int index) const noexcept
         return Field(field_as<int64_t>(index));
     } else if (type == typeid(std::string_view)) {
         return Field(field_as<std::string_view>(index));
+    } else if (type == typeid(std::span<const double>)) {
+        return Field(field_as<std::span<const double>>(index));
     }
 
     return Field();
@@ -393,6 +397,10 @@ T Feature::field_as(int index) const
 
     if constexpr (std::is_same_v<double, T>) {
         return _feature->GetFieldAsDouble(index);
+    } else if constexpr (std::is_same_v<std::span<const double>, T>) {
+        int count          = 0;
+        const auto* values = _feature->GetFieldAsDoubleList(index, &count);
+        return {values, static_cast<std::size_t>(count)};
     } else if constexpr (std::is_same_v<float, T>) {
         return static_cast<float>(_feature->GetFieldAsDouble(index));
     } else if constexpr (std::is_same_v<int32_t, T>) {
@@ -464,7 +472,7 @@ T Feature::field_as(std::string_view name) const
         return std::string(_feature->GetFieldAsString(name.data()));
     } else if constexpr (std::is_same_v<std::string_view, T>) {
         return std::string_view(_feature->GetFieldAsString(name.data()));
-    } else if constexpr (std::is_same_v<time_point, T>) {
+    } else if constexpr (std::is_same_v<std::span<const double>, T> || std::is_same_v<time_point, T>) {
         return field_as<T>(_feature->GetFieldIndex(name.data()));
     } else if constexpr (std::is_same_v<date_point, T>) {
         return field_as<T>(_feature->GetFieldIndex(name.data()));
@@ -475,6 +483,7 @@ T Feature::field_as(std::string_view name) const
 
 // template instantiations to avoid linker errors
 template double Feature::field_as<double>(int index) const;
+template std::span<const double> Feature::field_as<std::span<const double>>(int index) const;
 template float Feature::field_as<float>(int index) const;
 template int32_t Feature::field_as<int32_t>(int index) const;
 template int64_t Feature::field_as<int64_t>(int index) const;
@@ -484,6 +493,7 @@ template time_point Feature::field_as<time_point>(int index) const;
 template date_point Feature::field_as<date_point>(int index) const;
 
 template std::optional<double> Feature::opt_field_as<double>(int index) const;
+template std::optional<std::span<const double>> Feature::opt_field_as<std::span<const double>>(int index) const;
 template std::optional<float> Feature::opt_field_as<float>(int index) const;
 template std::optional<int32_t> Feature::opt_field_as<int32_t>(int index) const;
 template std::optional<int64_t> Feature::opt_field_as<int64_t>(int index) const;
@@ -491,6 +501,7 @@ template std::optional<time_point> Feature::opt_field_as<time_point>(int index) 
 template std::optional<date_point> Feature::opt_field_as<date_point>(int index) const;
 
 template double Feature::field_as<double>(std::string_view index) const;
+template std::span<const double> Feature::field_as<std::span<const double>>(std::string_view name) const;
 template float Feature::field_as<float>(std::string_view index) const;
 template int32_t Feature::field_as<int32_t>(std::string_view index) const;
 template int64_t Feature::field_as<int64_t>(std::string_view index) const;

@@ -107,6 +107,7 @@ enum class VectorType
     WFS,
     Vrt,
     Unknown,
+    Parquet,
 };
 
 RasterType guess_rastertype_from_filename(const fs::path& filePath);
@@ -287,6 +288,8 @@ public:
 
     VectorDataSet& operator=(VectorDataSet&&);
 
+    //! Explicitly finalize the dataset and report any close error.
+    void close();
     bool is_valid() const;
     int32_t layer_count() const;
 

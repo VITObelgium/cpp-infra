@@ -20,6 +20,7 @@
 #include <date/date.h>
 #endif
 #include <cassert>
+#include <limits>
 #include <optional>
 #include <type_traits>
 #include <unordered_map>
@@ -785,7 +786,7 @@ public:
 using MultiPolygonRef  = MultiPolygonWrapper<OGRMultiPolygon, OGRPolygon>;
 using MultiPolygonCRef = MultiPolygonWrapper<const OGRMultiPolygon, const OGRPolygon>;
 
-using Field = std::variant<int32_t, int64_t, double, std::string_view, time_point>;
+using Field = std::variant<int32_t, int64_t, double, std::string_view, time_point, std::span<const double>>;
 
 template <typename TWrapped>
 class FieldDefinitionWrapper
@@ -824,9 +825,10 @@ public:
             return typeid(date_point);
         case OFTDateTime:
             return typeid(time_point);
+        case OFTRealList:
+            return typeid(std::span<const double>);
         case OFTTime:
         case OFTIntegerList:
-        case OFTRealList:
         case OFTStringList:
         case OFTWideString:
         case OFTBinary:
@@ -1030,6 +1032,15 @@ template <>
 inline void Feature::set_field<int64_t>(int index, const int64_t& value)
 {
     _feature->SetField(index, GIntBig(value));
+}
+
+template <>
+inline void Feature::set_field<std::span<const double>>(int index, const std::span<const double>& value)
+{
+    if (value.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        throw InvalidArgument("Real list has too many elements for a GDAL field");
+    }
+    _feature->SetField(index, static_cast<int>(value.size()), value.data());
 }
 
 template <>
