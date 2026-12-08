@@ -33,6 +33,18 @@ TempDir::TempDir(std::string_view name)
     fs::create_directories(_path);
 }
 
+TempDir::TempDir(const fs::path& parent, const fs::path& name)
+: _path(parent / name)
+{
+    if (name.empty() || name != name.filename()) {
+        throw std::invalid_argument("Temporary directory name must be a single path component");
+    }
+
+    if (!fs::create_directory(_path)) {
+        throw fs::filesystem_error("Temporary directory already exists", _path, std::make_error_code(std::errc::file_exists));
+    }
+}
+
 TempDir::~TempDir() noexcept
 {
     std::error_code ec;
