@@ -62,6 +62,8 @@ public:
     static void add_custom_sink(const spdlog::sink_ptr& sink);
 
     static void set_level(Level level);
+    // Returns Level::Off when the logging system is not initialized
+    static Level current_level() noexcept;
     static void set_pattern(std::string_view pattern);
 
     template <class... T>
@@ -292,4 +294,6 @@ struct LogRegistration
 };
 
 Log::Level log_level_from_value(int32_t value);
+// Case-insensitive: trace, debug, info, warning, error, critical or off
+Log::Level log_level_from_string(std::string_view name);
 }

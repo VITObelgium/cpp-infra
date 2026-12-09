@@ -16,6 +16,54 @@
 
 namespace inf {
 
+namespace {
+
+spdlog::level::level_enum to_spdlog_level(Log::Level level) noexcept
+{
+    switch (level) {
+    case Log::Level::Trace:
+        return spdlog::level::trace;
+    case Log::Level::Debug:
+        return spdlog::level::debug;
+    case Log::Level::Info:
+        return spdlog::level::info;
+    case Log::Level::Warning:
+        return spdlog::level::warn;
+    case Log::Level::Error:
+        return spdlog::level::err;
+    case Log::Level::Critical:
+        return spdlog::level::critical;
+    case Log::Level::Off:
+        break;
+    }
+
+    return spdlog::level::off;
+}
+
+Log::Level from_spdlog_level(spdlog::level::level_enum level) noexcept
+{
+    switch (level) {
+    case spdlog::level::trace:
+        return Log::Level::Trace;
+    case spdlog::level::debug:
+        return Log::Level::Debug;
+    case spdlog::level::info:
+        return Log::Level::Info;
+    case spdlog::level::warn:
+        return Log::Level::Warning;
+    case spdlog::level::err:
+        return Log::Level::Error;
+    case spdlog::level::critical:
+        return Log::Level::Critical;
+    default:
+        break;
+    }
+
+    return Log::Level::Off;
+}
+
+}
+
 std::shared_ptr<spdlog::logger> Log::_log;
 std::vector<spdlog::sink_ptr> Log::_sinks;
 
@@ -111,32 +159,12 @@ void Log::set_level(Level level)
         throw std::runtime_error("Initialise the logging system before setting the log level");
     }
 
-    auto spdLevel = spdlog::level::off;
+    _log->set_level(to_spdlog_level(level));
+}
 
-    switch (level) {
-    case Level::Off:
-        break;
-    case Level::Trace:
-        spdLevel = spdlog::level::trace;
-        break;
-    case Level::Debug:
-        spdLevel = spdlog::level::debug;
-        break;
-    case Level::Info:
-        spdLevel = spdlog::level::info;
-        break;
-    case Level::Warning:
-        spdLevel = spdlog::level::warn;
-        break;
-    case Level::Error:
-        spdLevel = spdlog::level::err;
-        break;
-    case Level::Critical:
-        spdLevel = spdlog::level::critical;
-        break;
-    }
-
-    _log->set_level(spdLevel);
+Log::Level Log::current_level() noexcept
+{
+    return _log ? from_spdlog_level(_log->level()) : Level::Off;
 }
 
 void Log::set_pattern(std::string_view pattern)
@@ -160,5 +188,18 @@ Log::Level log_level_from_value(int32_t value)
     default:
         throw RuntimeError("Invalid log level specified '{}': value must be in range [1-5]", value);
     }
+}
+
+Log::Level log_level_from_string(std::string_view name)
+{
+    if (str::iequals(name, "trace")) return Log::Level::Trace;
+    if (str::iequals(name, "debug")) return Log::Level::Debug;
+    if (str::iequals(name, "info")) return Log::Level::Info;
+    if (str::iequals(name, "warning")) return Log::Level::Warning;
+    if (str::iequals(name, "error")) return Log::Level::Error;
+    if (str::iequals(name, "critical")) return Log::Level::Critical;
+    if (str::iequals(name, "off")) return Log::Level::Off;
+
+    throw InvalidArgument("Invalid log level '{}'; expected trace, debug, info, warning, error, critical, or off", name);
 }
 }
